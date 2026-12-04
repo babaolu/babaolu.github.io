@@ -37,6 +37,122 @@ export const ProjectModuleSchema = z.object({
 
 export const ProjectStatusSchema = z.enum(['active', 'ongoing', 'prototype', 'completed']);
 
+export const ArchitectureDirectionSchema = z.enum(['LR', 'TB']);
+export const ArchitectureNodeKindSchema = z.enum([
+  'input',
+  'service',
+  'model',
+  'store',
+  'ui',
+  'external',
+  'process',
+]);
+
+export const ArchitectureNodeSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  detail: z.string().min(1),
+  kind: ArchitectureNodeKindSchema,
+  planned: z.boolean().optional(),
+});
+
+export const ArchitectureEdgeSchema = z.object({
+  from: z.string().min(1),
+  to: z.string().min(1),
+  label: z.string().min(1).optional(),
+});
+
+function hasDirectedCycle(nodeIds: string[], edges: Array<{ from: string; to: string }>): boolean {
+  const adj = new Map<string, string[]>();
+  for (const id of nodeIds) {
+    adj.set(id, []);
+  }
+  for (const edge of edges) {
+    adj.get(edge.from)?.push(edge.to);
+  }
+  const state = new Map<string, 0 | 1 | 2>();
+  const visit = (id: string): boolean => {
+    const s = state.get(id) ?? 0;
+    if (s === 1) return true;
+    if (s === 2) return false;
+    state.set(id, 1);
+    for (const next of adj.get(id) ?? []) {
+      if (visit(next)) return true;
+    }
+    state.set(id, 2);
+    return false;
+  };
+  return nodeIds.some((id) => (state.get(id) ?? 0) === 0 && visit(id));
+}
+
+export const ProjectArchitectureSchema = z
+  .object({
+    direction: ArchitectureDirectionSchema,
+    allow_cycles: z.boolean().optional(),
+    nodes: z.array(ArchitectureNodeSchema).min(1).max(12),
+    edges: z.array(ArchitectureEdgeSchema).optional().default([]),
+  })
+  .superRefine((arch, ctx) => {
+    const ids = new Set<string>();
+    for (let i = 0; i < arch.nodes.length; i++) {
+      const id = arch.nodes[i].id;
+      if (ids.has(id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['nodes', i, 'id'],
+          message: `Duplicate architecture node id '${id}'`,
+        });
+      }
+      ids.add(id);
+    }
+    for (let i = 0; i < arch.edges.length; i++) {
+      const edge = arch.edges[i];
+      if (!ids.has(edge.from)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['edges', i, 'from'],
+          message: `Unknown edge source '${edge.from}'`,
+        });
+      }
+      if (!ids.has(edge.to)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['edges', i, 'to'],
+          message: `Unknown edge target '${edge.to}'`,
+        });
+      }
+    }
+    if (arch.allow_cycles !== true && hasDirectedCycle([...ids], arch.edges)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['edges'],
+        message: 'Architecture graph contains a cycle without allow_cycles: true',
+      });
+    }
+  });
+
+export const RelativeMediaPathSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (val) => {
+      const trimmed = val.trim();
+      if (!trimmed || trimmed.startsWith('/') || trimmed.includes('\\')) return false;
+      if (trimmed.includes('://')) return false;
+      const parts = trimmed.split('/');
+      return !parts.some((p) => p === '..' || p === '.');
+    },
+    { message: 'Media path must be relative to /media/<slug>/ without traversal' },
+  );
+
+export const ProjectMediaItemSchema = z.object({
+  type: z.enum(['video', 'image']),
+  src: RelativeMediaPathSchema,
+  poster: RelativeMediaPathSchema.optional(),
+  alt: z.string().min(1),
+  caption: z.string().min(1).optional(),
+});
+
 export const RawProjectSchema = z.object({
   slug: z.string().min(1),
   title: z.string().min(1),
@@ -56,8 +172,11 @@ export const RawProjectSchema = z.object({
   last_active: z.string().optional(),
   featured: z.boolean().optional().default(false),
   hidden: z.boolean().optional().default(false),
+  needs_review: z.boolean().optional().default(false),
   source: z.enum(['auto', 'manual']),
   approved: z.boolean(),
+  architecture: ProjectArchitectureSchema.optional(),
+  media: z.array(ProjectMediaItemSchema).optional(),
 });
 
 export const VisibleProjectSchema = RawProjectSchema.extend({
@@ -118,6 +237,11 @@ export const ProfileSchema = z.object({
 export type ProfileData = z.infer<typeof ProfileSchema>;
 export type RawProjectData = z.infer<typeof RawProjectSchema>;
 export type VisibleProjectData = z.infer<typeof VisibleProjectSchema>;
+export type ArchitectureNodeKind = z.infer<typeof ArchitectureNodeKindSchema>;
+export type ArchitectureNode = z.infer<typeof ArchitectureNodeSchema>;
+export type ArchitectureEdge = z.infer<typeof ArchitectureEdgeSchema>;
+export type ProjectArchitecture = z.infer<typeof ProjectArchitectureSchema>;
+export type ProjectMediaItem = z.infer<typeof ProjectMediaItemSchema>;
 export type { PortfolioProject, ProjectStatus };
 
 export interface OrderedProject extends VisibleProjectData {
@@ -191,7 +315,7 @@ export function validateAndProcessProjects(rawInput: unknown): OrderedProject[] 
 
   const visible: VisibleProjectData[] = [];
   for (const entry of parsedRaw) {
-    if (entry.approved !== true || entry.hidden === true) {
+    if (entry.approved !== true || entry.hidden === true || entry.needs_review === true) {
       continue;
     }
     const validated = VisibleProjectSchema.parse(entry);

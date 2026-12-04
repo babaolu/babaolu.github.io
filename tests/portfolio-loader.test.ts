@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildArchitectureViewData } from '../src/lib/diagram.js';
 import {
   buildPrivateInquiryHref,
   formatDateRange,
@@ -11,6 +12,7 @@ import {
   validateAndProcessProjects,
   validateProfile,
 } from '../src/lib/portfolio.js';
+import { filterSearchItems, type SearchIndexItem } from '../src/lib/search.js';
 
 const validProfile = {
   name: 'Babatunde Adeoti',
@@ -191,5 +193,117 @@ describe('portfolio loader and schemas', () => {
     expect(buildPrivateInquiryHref('babaolu98@gmail.com', 'GracePlace Ibadan Management Platform')).toBe(
       'mailto:babaolu98@gmail.com?subject=Portfolio%3A%20GracePlace%20Ibadan%20Management%20Platform',
     );
+  });
+
+  it('filters out needs_review entries and validates architecture, planned nodes, and media', () => {
+    const result = validateAndProcessProjects([
+      makeProject({
+        slug: 'pending-draft',
+        hidden: false,
+        needs_review: true,
+        source: 'auto',
+      }),
+      makeProject({
+        slug: 'with-arch',
+        architecture: {
+          direction: 'LR',
+          nodes: [
+            { id: 'in', label: 'Ingest', detail: 'Reads PDF.', kind: 'input' },
+            { id: 'future', label: 'Queue', detail: 'Planned worker.', kind: 'service', planned: true },
+          ],
+          edges: [{ from: 'in', to: 'future', label: 'jobs' }],
+        },
+        media: [
+          {
+            type: 'video',
+            src: 'demo.mp4',
+            poster: 'demo-poster.jpg',
+            alt: 'Workflow clip',
+            caption: 'Run locally',
+          },
+        ],
+      }),
+    ]);
+
+    expect(result.map((p) => p.slug)).toEqual(['with-arch']);
+
+    expect(() =>
+      validateAndProcessProjects([
+        makeProject({
+          slug: 'bad-cycle',
+          architecture: {
+            direction: 'LR',
+            nodes: [
+              { id: 'a', label: 'A', detail: 'First.', kind: 'process' },
+              { id: 'b', label: 'B', detail: 'Second.', kind: 'process' },
+            ],
+            edges: [
+              { from: 'a', to: 'b' },
+              { from: 'b', to: 'a' },
+            ],
+          },
+        }),
+      ]),
+    ).toThrow(/cycle/i);
+
+    expect(() =>
+      validateAndProcessProjects([
+        makeProject({
+          slug: 'bad-media',
+          media: [{ type: 'image', src: '../secret.png', alt: 'Bad path' }],
+        }),
+      ]),
+    ).toThrow();
+  });
+
+  it('computes LR and TB ELK layouts and marks planned edges cleanly', async () => {
+    const view = await buildArchitectureViewData({
+      direction: 'LR',
+      nodes: [
+        { id: 'a', label: 'API Server', detail: 'Handles HTTP.', kind: 'service' },
+        { id: 'b', label: 'Future Worker', detail: 'Queued work.', kind: 'process', planned: true },
+      ],
+      edges: [{ from: 'a', to: 'b', label: 'future job' }],
+    });
+
+    expect(view.lr.direction).toBe('LR');
+    expect(view.tb.direction).toBe('TB');
+    expect(view.lr.edges[0].planned).toBe(true);
+    expect(view.lr.edges[0].path).toMatch(/^M /);
+    expect(view.tb.nodes[1].planned).toBe(true);
+  });
+
+  it('scores fuzzy command-palette search matches with title precedence', () => {
+    const sample: SearchIndexItem[] = [
+      {
+        id: 'p1',
+        section: 'Projects',
+        title: 'learn-assist',
+        subtitle: 'AI Systems',
+        href: '/projects/learn-assist',
+        keywords: 'python fastapi ocr',
+      },
+      {
+        id: 's1',
+        section: 'Skills',
+        title: 'LangGraph',
+        subtitle: 'AI Frameworks',
+        href: '/about#heading-skills',
+        keywords: 'langgraph agents',
+      },
+      {
+        id: 'pg1',
+        section: 'Pages',
+        title: 'How this site is built',
+        subtitle: 'Pipeline architecture',
+        href: '/how-this-site-is-built',
+        keywords: 'astro elkjs',
+      },
+    ];
+
+    expect(filterSearchItems(sample, 'lrna')[0]?.id).toBe('p1');
+    expect(filterSearchItems(sample, 'lang')[0]?.id).toBe('s1');
+    expect(filterSearchItems(sample, 'elkjs')[0]?.id).toBe('pg1');
+    expect(filterSearchItems(sample, 'zzzzz')).toEqual([]);
   });
 });

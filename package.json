@@ -9,6 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "media": "node scripts/build-media.mjs",
     "test": "vitest run"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "elkjs": "^0.12.2",
     "vitest": "^5.1.2"
   }
 }

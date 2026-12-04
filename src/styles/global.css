@@ -20,6 +20,27 @@
   --status-prototype-fg: #92400e;
   --status-completed-bg: #f4f4f5;
   --status-completed-fg: #3f3f46;
+  --arch-input-bg: #f0f9ff;
+  --arch-input-fg: #0369a1;
+  --arch-input-bd: #bae6fd;
+  --arch-process-bg: #eef2ff;
+  --arch-process-fg: #3730a3;
+  --arch-process-bd: #c7d2fe;
+  --arch-service-bg: #eff6ff;
+  --arch-service-fg: #1d4ed8;
+  --arch-service-bd: #bfdbfe;
+  --arch-model-bg: #ecfdf5;
+  --arch-model-fg: #047857;
+  --arch-model-bd: #a7f3d0;
+  --arch-store-bg: #fffbeb;
+  --arch-store-fg: #92400e;
+  --arch-store-bd: #fde68a;
+  --arch-ui-bg: #f5f3ff;
+  --arch-ui-fg: #6d28d9;
+  --arch-ui-bd: #ddd6fe;
+  --arch-external-bg: #f4f4f5;
+  --arch-external-fg: #3f3f46;
+  --arch-external-bd: #d4d4d8;
   color-scheme: light dark;
 }
 
@@ -42,6 +63,27 @@
     --status-prototype-fg: #fde68a;
     --status-completed-bg: #27272a;
     --status-completed-fg: #e4e4e7;
+    --arch-input-bg: #082f49;
+    --arch-input-fg: #7dd3fc;
+    --arch-input-bd: #0369a1;
+    --arch-process-bg: #1e1b4b;
+    --arch-process-fg: #a5b4fc;
+    --arch-process-bd: #4338ca;
+    --arch-service-bg: #172554;
+    --arch-service-fg: #93c5fd;
+    --arch-service-bd: #1d4ed8;
+    --arch-model-bg: #064e3b;
+    --arch-model-fg: #6ee7b7;
+    --arch-model-bd: #047857;
+    --arch-store-bg: #451a03;
+    --arch-store-fg: #fcd34d;
+    --arch-store-bd: #b45309;
+    --arch-ui-bg: #2e1065;
+    --arch-ui-fg: #c4b5fd;
+    --arch-ui-bd: #6d28d9;
+    --arch-external-bg: #1f222a;
+    --arch-external-fg: #d4d4d8;
+    --arch-external-bd: #3f3f46;
   }
 }
 

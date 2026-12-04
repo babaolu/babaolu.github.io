@@ -1,0 +1,329 @@
+---
+import { formatNodeKindLabel, type ArchitectureViewData, type ComputedDiagramLayout } from '../lib/diagram.js';
+
+interface Props {
+  diagram: ArchitectureViewData;
+  idPrefix: string;
+}
+
+const { diagram, idPrefix } = Astro.props;
+const variants: Array<{ layout: ComputedDiagramLayout; wrapperClass: string }> = [
+  { layout: diagram.lr, wrapperClass: 'hidden md:block' },
+  { layout: diagram.tb, wrapperClass: 'block md:hidden' },
+];
+
+const kindStyleMap: Record<string, string> = {
+  input: '--k-bg: var(--arch-input-bg); --k-fg: var(--arch-input-fg); --k-bd: var(--arch-input-bd);',
+  process: '--k-bg: var(--arch-process-bg); --k-fg: var(--arch-process-fg); --k-bd: var(--arch-process-bd);',
+  service: '--k-bg: var(--arch-service-bg); --k-fg: var(--arch-service-fg); --k-bd: var(--arch-service-bd);',
+  model: '--k-bg: var(--arch-model-bg); --k-fg: var(--arch-model-fg); --k-bd: var(--arch-model-bd);',
+  store: '--k-bg: var(--arch-store-bg); --k-fg: var(--arch-store-fg); --k-bd: var(--arch-store-bd);',
+  ui: '--k-bg: var(--arch-ui-bg); --k-fg: var(--arch-ui-fg); --k-bd: var(--arch-ui-bd);',
+  external: '--k-bg: var(--arch-external-bg); --k-fg: var(--arch-external-fg); --k-bd: var(--arch-external-bd);',
+};
+---
+
+<div class="space-y-4" data-arch-root={idPrefix}>
+  <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-5">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+      <span>Select any node to inspect its role and connections.</span>
+      <div class="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+        <span class="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" class="inline-block h-2.5 w-4 rounded-sm border border-[var(--border)] bg-[var(--surface-muted)]"></span>
+          Implemented
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" class="inline-block h-2.5 w-4 rounded-sm border border-dashed border-[var(--muted)] bg-[var(--surface)]"></span>
+          Planned
+        </span>
+      </div>
+    </div>
+
+    {variants.map(({ layout, wrapperClass }) => {
+      const markerSolidId = `${idPrefix}-${layout.direction}-arrow`;
+      const markerPlannedId = `${idPrefix}-${layout.direction}-arrow-planned`;
+      const minWidth = layout.direction === 'LR' ? Math.min(layout.width, 760) : Math.min(layout.width, 320);
+
+      return (
+        <div class={`${wrapperClass} overflow-x-auto pb-1`}>
+          <div
+            class="relative mx-auto"
+            style={`width: 100%; min-width: ${minWidth}px; max-width: ${layout.width}px; aspect-ratio: ${layout.width} / ${layout.height};`}
+          >
+            <svg
+              viewBox={`0 0 ${layout.width} ${layout.height}`}
+              aria-hidden="true"
+              class="pointer-events-none block h-full w-full"
+            >
+              <defs>
+                <marker
+                  id={markerSolidId}
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--muted)" />
+                </marker>
+                <marker
+                  id={markerPlannedId}
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--muted)" opacity="0.7" />
+                </marker>
+              </defs>
+
+              {layout.edges.map((edge) => {
+                const displayLabel = edge.planned
+                  ? edge.label
+                    ? `${edge.label} · planned`
+                    : 'planned'
+                  : edge.label;
+                const boxWidth = displayLabel
+                  ? Math.max(edge.labelWidth ?? 64, displayLabel.length * 6.2 + 12)
+                  : 0;
+
+                return (
+                  <g>
+                    <path
+                      d={edge.path}
+                      fill="none"
+                      stroke="var(--muted)"
+                      stroke-width="1.5"
+                      stroke-dasharray={edge.planned ? '5 4' : undefined}
+                      stroke-opacity={edge.planned ? '0.7' : '0.85'}
+                      marker-end={`url(#${edge.planned ? markerPlannedId : markerSolidId})`}
+                    />
+                    {displayLabel && edge.labelX !== undefined && edge.labelY !== undefined && (
+                      <g>
+                        <rect
+                          x={edge.labelX + ((edge.labelWidth ?? boxWidth) - boxWidth) / 2}
+                          y={edge.labelY}
+                          width={boxWidth}
+                          height={edge.labelHeight ?? 18}
+                          rx="4"
+                          fill="var(--surface)"
+                          stroke={edge.planned ? 'var(--muted)' : 'var(--border)'}
+                          stroke-dasharray={edge.planned ? '3 2' : undefined}
+                          stroke-width="1"
+                        />
+                        <text
+                          x={edge.labelX + (edge.labelWidth ?? boxWidth) / 2}
+                          y={edge.labelY + (edge.labelHeight ?? 18) / 2 + 3.5}
+                          text-anchor="middle"
+                          font-size="10"
+                          font-family="JetBrains Mono Variable, ui-monospace, monospace"
+                          fill="var(--muted)"
+                        >
+                          {displayLabel}
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+
+            <div class="absolute inset-0">
+              {layout.nodes.map((node, index) => (
+                <button
+                  type="button"
+                  data-arch-node={node.id}
+                  aria-pressed={index === 0 ? 'true' : 'false'}
+                  style={`left: ${((node.x / layout.width) * 100).toFixed(4)}%; top: ${((node.y / layout.height) * 100).toFixed(4)}%; width: ${((node.width / layout.width) * 100).toFixed(4)}%; height: ${((node.height / layout.height) * 100).toFixed(4)}%; ${kindStyleMap[node.kind]}`}
+                  class={`arch-node-btn absolute flex flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                    node.planned ? 'arch-node-planned' : ''
+                  }`}
+                >
+                  <span class="flex max-w-full flex-wrap items-center justify-center gap-1">
+                    <span class="arch-kind-tag">{formatNodeKindLabel(node.kind)}</span>
+                    {node.planned && <span class="arch-planned-tag">planned</span>}
+                  </span>
+                  <span class="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--text)]">
+                    {node.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+
+  <div
+    class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+    aria-live="polite"
+  >
+    {diagram.nodes.map((node, index) => (
+      <div
+        data-arch-panel={node.id}
+        hidden={index !== 0}
+        class="space-y-3"
+        style={kindStyleMap[node.kind]}
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="arch-kind-tag">{formatNodeKindLabel(node.kind)}</span>
+          {node.planned && <span class="arch-planned-tag">planned</span>}
+          <h3 class="text-base font-semibold text-[var(--text)]">{node.label}</h3>
+        </div>
+        <p class="text-sm leading-relaxed text-[var(--muted)]">{node.detail}</p>
+        {(node.incoming.length > 0 || node.outgoing.length > 0) && (
+          <div class="flex flex-wrap gap-x-6 gap-y-2 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
+            {node.incoming.length > 0 && (
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono uppercase tracking-wider text-[11px]">From:</span>
+                {node.incoming.map((inc) => (
+                  <button
+                    type="button"
+                    data-arch-jump={inc.from}
+                    class="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 font-mono text-[11px] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  >
+                    {inc.fromLabel}{inc.label ? ` (${inc.label})` : ''}{inc.planned ? ' · planned' : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+            {node.outgoing.length > 0 && (
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono uppercase tracking-wider text-[11px]">To:</span>
+                {node.outgoing.map((out) => (
+                  <button
+                    type="button"
+                    data-arch-jump={out.to}
+                    class="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 font-mono text-[11px] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  >
+                    {out.toLabel}{out.label ? ` (${out.label})` : ''}{out.planned ? ' · planned' : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    ))}
+  </div>
+
+  <details class="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm">
+    <summary class="cursor-pointer font-mono text-xs uppercase tracking-wider text-[var(--muted)] hover:text-[var(--text)]">
+      Accessible text description ({diagram.nodes.length} nodes, {diagram.lr.edges.length} connections)
+    </summary>
+    <div class="mt-4 space-y-4 border-t border-[var(--border)] pt-4 text-xs leading-relaxed text-[var(--muted)]">
+      <div>
+        <h3 class="mb-2 font-mono text-[11px] uppercase tracking-wider text-[var(--text)]">
+          Nodes
+        </h3>
+        <ol class="list-decimal space-y-1.5 pl-5">
+          {diagram.nodes.map((node) => (
+            <li>
+              <span class="font-semibold text-[var(--text)]">{node.label}</span>{' '}
+              <span class="font-mono text-[11px]">
+                [{formatNodeKindLabel(node.kind)}{node.planned ? ' (planned)' : ''}]
+              </span>
+              : {node.detail}
+            </li>
+          ))}
+        </ol>
+      </div>
+      {diagram.lr.edges.length > 0 && (
+        <div>
+          <h3 class="mb-2 font-mono text-[11px] uppercase tracking-wider text-[var(--text)]">
+            Connections
+          </h3>
+          <ol class="list-decimal space-y-1 pl-5">
+            {diagram.lr.edges.map((edge) => (
+              <li>
+                <span class="font-medium text-[var(--text)]">{edge.fromLabel}</span> &rarr;{' '}
+                <span class="font-medium text-[var(--text)]">{edge.toLabel}</span>
+                {edge.label ? ` (${edge.label})` : ''}
+                {edge.planned ? ' (planned)' : ''}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  </details>
+</div>
+
+<style>
+  .arch-node-btn {
+    border: 1.5px solid var(--k-bd, var(--border));
+    background-color: var(--k-bg, var(--surface));
+    cursor: pointer;
+  }
+
+  .arch-node-btn:hover {
+    border-color: var(--accent);
+  }
+
+  .arch-node-btn[aria-pressed='true'] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  .arch-node-planned {
+    border-style: dashed;
+    background-color: var(--surface);
+  }
+
+  .arch-kind-tag {
+    display: inline-block;
+    border-radius: 4px;
+    padding: 0 0.35rem;
+    font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+    font-size: 9.5px;
+    line-height: 1.45;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    background-color: color-mix(in srgb, var(--k-fg, var(--muted)) 12%, var(--surface));
+    color: var(--k-fg, var(--muted));
+    border: 1px solid var(--k-bd, var(--border));
+  }
+
+  .arch-planned-tag {
+    display: inline-block;
+    border-radius: 4px;
+    padding: 0 0.32rem;
+    font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+    font-size: 9.5px;
+    line-height: 1.45;
+    border: 1px dashed var(--muted);
+    color: var(--muted);
+    background-color: var(--surface);
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-arch-root]').forEach((root) => {
+    const selectNode = (id: string) => {
+      root.querySelectorAll<HTMLButtonElement>('[data-arch-node]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.archNode === id ? 'true' : 'false');
+      });
+      root.querySelectorAll<HTMLElement>('[data-arch-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.archPanel !== id;
+      });
+    };
+
+    root.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      const nodeBtn = target?.closest<HTMLButtonElement>('[data-arch-node]');
+      if (nodeBtn?.dataset.archNode) {
+        selectNode(nodeBtn.dataset.archNode);
+        return;
+      }
+      const jumpBtn = target?.closest<HTMLButtonElement>('[data-arch-jump]');
+      if (jumpBtn?.dataset.archJump) {
+        selectNode(jumpBtn.dataset.archJump);
+      }
+    });
+  });
+</script>

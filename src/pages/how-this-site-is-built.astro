@@ -1,0 +1,174 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ArchitectureDiagram from '../components/ArchitectureDiagram.astro';
+import BuildTelemetry from '../components/BuildTelemetry.svelte';
+import { getPortfolioProfile } from '../lib/content.js';
+import { buildArchitectureViewData } from '../lib/diagram.js';
+import type { ProjectArchitecture } from '../lib/portfolio.js';
+
+const profile = await getPortfolioProfile();
+
+const sitePipelineArchitecture: ProjectArchitecture = {
+  direction: 'LR',
+  nodes: [
+    {
+      id: 'gh_public',
+      label: 'GitHub Public Activity',
+      detail:
+        'Exposes owned public repositories, commit messages, languages, READMEs, and /events/public pushes.',
+      kind: 'external',
+    },
+    {
+      id: 'weekly_sync',
+      label: 'Weekly Sync & Gemini',
+      detail:
+        'portfolio/cli.py refreshes public auto stacks/dates and drafts new public repos via Gemini structured JSON.',
+      kind: 'process',
+    },
+    {
+      id: 'review_gate',
+      label: 'Local Review & Leak Check',
+      detail:
+        'New auto entries stay hidden with needs_review: true until locally verified with review, publish, and check.py.',
+      kind: 'service',
+    },
+    {
+      id: 'yaml_source',
+      label: 'profile.yaml & projects.yaml',
+      detail:
+        'Single committed YAML source of truth in babaolu storing experience, skills, summaries, modules, and diagram specs.',
+      kind: 'store',
+    },
+    {
+      id: 'readme_render',
+      label: 'Jinja2 README Renderer',
+      detail:
+        'portfolio/render.py updates README.md deterministically for the GitHub profile page.',
+      kind: 'service',
+    },
+    {
+      id: 'astro_loader',
+      label: 'Astro Content Loader & Zod',
+      detail:
+        'src/lib/portfolio.ts fetches raw YAML from GitHub (or PORTFOLIO_DATA_DIR locally), strips hidden/pending items, and enforces schemas.',
+      kind: 'process',
+    },
+    {
+      id: 'elk_static',
+      label: 'ELK Build-Time SVG & Static Pages',
+      detail:
+        'src/lib/diagram.ts precomputes LR and TB SVG layouts with elkjs at build time and outputs zero-JS static HTML plus lazy Svelte islands.',
+      kind: 'ui',
+    },
+  ],
+  edges: [
+    { from: 'gh_public', to: 'weekly_sync', label: 'public metadata' },
+    { from: 'weekly_sync', to: 'review_gate', label: 'pending drafts' },
+    { from: 'review_gate', to: 'yaml_source', label: 'approved & clean' },
+    { from: 'yaml_source', to: 'readme_render', label: 'README blocks' },
+    { from: 'yaml_source', to: 'astro_loader', label: 'raw YAML fetch' },
+    { from: 'astro_loader', to: 'elk_static', label: 'validated data' },
+  ],
+};
+
+const diagram = await buildArchitectureViewData(sitePipelineArchitecture);
+---
+
+<BaseLayout
+  title={`How this site is built — ${profile.name}`}
+  description="Architecture of the single-source-of-truth YAML portfolio pipeline and static Astro build."
+  profile={profile}
+>
+  <article class="space-y-12">
+    <header class="space-y-4 border-b border-[var(--border)] pb-8">
+      <p class="font-mono text-xs uppercase tracking-widest text-[var(--accent)]">
+        System Design
+      </p>
+      <h1 class="text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+        How this site is built
+      </h1>
+      <p class="max-w-[72ch] text-base leading-relaxed text-[var(--muted)]">
+        Both my GitHub profile README and this site render from one versioned YAML catalog in{' '}
+        <a
+          href="https://github.com/babaolu/babaolu"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-link"
+        >
+          babaolu/babaolu
+        </a>
+        . Nothing is duplicated across CMS databases or manual copies.
+      </p>
+    </header>
+
+    <section class="space-y-4" aria-labelledby="heading-pipeline-arch">
+      <h2 id="heading-pipeline-arch" class="text-xl font-semibold tracking-tight text-[var(--text)]">
+        Pipeline Architecture
+      </h2>
+      <ArchitectureDiagram diagram={diagram} idPrefix="arch-site-pipeline" />
+    </section>
+
+    <section class="space-y-4" aria-labelledby="heading-how-it-works">
+      <h2 id="heading-how-it-works" class="text-xl font-semibold tracking-tight text-[var(--text)]">
+        Implementation Notes
+      </h2>
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+          <h3 class="text-base font-semibold text-[var(--text)]">1. Public/Private Boundary &amp; Review Gate</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+            A weekly GitHub Actions workflow runs <code class="font-mono text-xs">python -m portfolio weekly</code>,
+            querying only <code class="font-mono text-xs">/events/public</code> and public repos. New Gemini
+            structured-JSON drafts land with <code class="font-mono text-xs">hidden: true</code> and{' '}
+            <code class="font-mono text-xs">needs_review: true</code> until inspected locally with{' '}
+            <code class="font-mono text-xs">review</code> and promoted with <code class="font-mono text-xs">publish</code>.
+            Private multi-repo case studies never touch CI; telemetry and drafts remain git-ignored until redacted
+            and approved after leak checks in <code class="font-mono text-xs">portfolio/check.py</code>.
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+          <h3 class="text-base font-semibold text-[var(--text)]">2. Build-Time Validation &amp; Static Output</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+            At build time, <code class="font-mono text-xs">src/content.config.ts</code> loads raw YAML from GitHub (or
+            <code class="font-mono text-xs">PORTFOLIO_DATA_DIR</code> locally), validates every field through Zod
+            schemas, and drops unapproved, hidden, or <code class="font-mono text-xs">needs_review</code> records
+            before emitting static pages.
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+          <h3 class="text-base font-semibold text-[var(--text)]">3. Zero-Runtime-Layout SVG Diagrams</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+            Every project <code class="font-mono text-xs">architecture</code> specification is laid out by{' '}
+            <code class="font-mono text-xs">elkjs</code> during the Astro build into paired horizontal (desktop) and
+            vertical (narrow) SVGs with keyboard-focusable node controls and ordered text descriptions—shipping no
+            graph-layout library to the browser.
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+          <h3 class="text-base font-semibold text-[var(--text)]">4. Minimal Islands &amp; Local Media</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+            Pages default to zero JavaScript. Interactive filtering uses a Svelte island, while the command palette
+            (<code class="font-mono text-xs">Cmd/Ctrl+K</code>) dynamically imports its Svelte bundle and static JSON
+            index only when invoked. Videos convert locally through <code class="font-mono text-xs">npm run media</code>{' '}
+            using <code class="font-mono text-xs">ffmpeg</code> to bounded H.264 MP4 + JPG posters.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-4" aria-labelledby="heading-ci-telemetry">
+      <div class="space-y-1">
+        <h2 id="heading-ci-telemetry" class="text-xl font-semibold tracking-tight text-[var(--text)]">
+          Live GitHub Actions Status
+        </h2>
+        <p class="text-sm text-[var(--muted)]">
+          Unauthenticated browser query against public workflow runs, cached briefly in{' '}
+          <code class="font-mono text-xs">sessionStorage</code>.
+        </p>
+      </div>
+      <BuildTelemetry client:idle />
+    </section>
+  </article>
+</BaseLayout>

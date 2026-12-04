@@ -1,6 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArchitectureDiagram from '../../components/ArchitectureDiagram.astro';
 import { getOrderedProjects, getPortfolioProfile } from '../../lib/content.js';
+import { buildArchitectureViewData } from '../../lib/diagram.js';
 import {
   buildPrivateInquiryHref,
   formatDateRange,
@@ -25,6 +27,10 @@ const { project } = Astro.props;
 const profile = await getPortfolioProfile();
 const isPrivate = project.visibility === 'private';
 const dateRange = formatDateRange(project.started, project.last_active, project.status);
+const architectureData = project.architecture
+  ? await buildArchitectureViewData(project.architecture)
+  : null;
+const mediaItems = project.media ?? [];
 ---
 
 <BaseLayout
@@ -137,6 +143,60 @@ const dateRange = formatDateRange(project.started, project.last_active, project.
       </section>
     )}
 
+    {architectureData && (
+      <section class="space-y-4" aria-labelledby="heading-architecture">
+        <h2 id="heading-architecture" class="text-xl font-semibold tracking-tight text-[var(--text)]">
+          Architecture
+        </h2>
+        <ArchitectureDiagram diagram={architectureData} idPrefix={`arch-${project.slug}`} />
+      </section>
+    )}
+
+    {mediaItems.length > 0 && (
+      <section class="space-y-4" aria-labelledby="heading-media">
+        <h2 id="heading-media" class="text-xl font-semibold tracking-tight text-[var(--text)]">
+          Media
+        </h2>
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {mediaItems.map((item) => {
+            const mediaSrc = `/media/${project.slug}/${item.src}`;
+            const posterSrc = item.poster ? `/media/${project.slug}/${item.poster}` : undefined;
+            return (
+              <figure class="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                {item.type === 'video' ? (
+                  <video
+                    src={mediaSrc}
+                    poster={posterSrc}
+                    aria-label={item.alt}
+                    muted
+                    playsinline
+                    loop
+                    preload="none"
+                    controls
+                    data-autoplay-video="true"
+                    class="block aspect-video w-full bg-black/90 object-cover"
+                  />
+                ) : (
+                  <img
+                    src={mediaSrc}
+                    alt={item.alt}
+                    loading="lazy"
+                    decoding="async"
+                    class="block aspect-video w-full object-cover"
+                  />
+                )}
+                {item.caption && (
+                  <figcaption class="border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted)]">
+                    {item.caption}
+                  </figcaption>
+                )}
+              </figure>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <section class="space-y-4 lg:col-span-8" aria-labelledby="heading-highlights">
         <h2 id="heading-highlights" class="text-xl font-semibold tracking-tight text-[var(--text)]">
@@ -166,4 +226,27 @@ const dateRange = formatDateRange(project.started, project.last_active, project.
       </aside>
     </div>
   </article>
+
+  {mediaItems.some((m) => m.type === 'video') && (
+    <script>
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const videos = document.querySelectorAll<HTMLVideoElement>('video[data-autoplay-video="true"]');
+      if (!prefersReducedMotion && videos.length > 0 && 'IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              const video = entry.target as HTMLVideoElement;
+              if (entry.isIntersecting) {
+                video.play().catch(() => {});
+              } else {
+                video.pause();
+              }
+            }
+          },
+          { threshold: 0.35 },
+        );
+        videos.forEach((v) => observer.observe(v));
+      }
+    </script>
+  )}
 </BaseLayout>

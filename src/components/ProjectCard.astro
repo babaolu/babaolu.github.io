@@ -16,6 +16,15 @@ interface Props {
 const { project, contactEmail, variant = 'default' } = Astro.props;
 const isPrivate = project.visibility === 'private';
 const dateRange = formatDateRange(project.started, project.last_active, project.status);
+const firstMedia = project.media?.[0];
+const thumbnailUrl = firstMedia
+  ? firstMedia.type === 'image'
+    ? `/media/${project.slug}/${firstMedia.src}`
+    : firstMedia.poster
+      ? `/media/${project.slug}/${firstMedia.poster}`
+      : null
+  : null;
+const thumbnailAlt = firstMedia?.alt ?? `${project.title} preview`;
 ---
 
 <article
@@ -24,6 +33,22 @@ const dateRange = formatDateRange(project.started, project.last_active, project.
   }`}
 >
   <div class="space-y-3">
+    {thumbnailUrl && (
+      <a
+        href={`/projects/${project.slug}`}
+        class="block overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]"
+        tabindex="-1"
+        aria-hidden="true"
+      >
+        <img
+          src={thumbnailUrl}
+          alt={thumbnailAlt}
+          loading="lazy"
+          decoding="async"
+          class="aspect-video w-full object-cover"
+        />
+      </a>
+    )}
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="space-y-1">
         <p class="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
