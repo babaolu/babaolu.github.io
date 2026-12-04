@@ -1,0 +1,150 @@
+---
+import '../styles/global.css';
+import type { ProfileData } from '../lib/portfolio.js';
+
+interface Props {
+  title: string;
+  description: string;
+  profile: ProfileData;
+  currentPath?: string;
+  ogType?: 'website' | 'article';
+  includePersonJsonLd?: boolean;
+}
+
+const {
+  title,
+  description,
+  profile,
+  currentPath = Astro.url.pathname,
+  ogType = 'website',
+  includePersonJsonLd = false,
+} = Astro.props;
+
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? 'https://babaolu.github.io').toString();
+const ogImageUrl = new URL('/og.png', Astro.site ?? 'https://babaolu.github.io').toString();
+const githubProfileUrl = `https://github.com/${profile.github_user}`;
+
+const sameAs = [githubProfileUrl];
+if (profile.contact.linkedin) {
+  sameAs.push(profile.contact.linkedin);
+}
+
+const personJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: profile.name,
+  jobTitle: 'AI Product Engineer',
+  url: 'https://babaolu.github.io',
+  sameAs,
+};
+
+const navItems = [
+  { href: '/projects', label: 'Projects' },
+  { href: '/experience', label: 'Experience' },
+  { href: '/about', label: 'About' },
+];
+
+function isActive(href: string): boolean {
+  if (href === '/') return currentPath === '/';
+  return currentPath === href || currentPath.startsWith(`${href}/`);
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0c0e13" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={profile.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    {includePersonJsonLd && (
+      <script type="application/ld+json" set:html={JSON.stringify(personJsonLd)} />
+    )}
+  </head>
+  <body class="flex min-h-[100dvh] flex-col">
+    <a href="#main-content" class="skip-link">Skip to content</a>
+
+    <header class="border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur-sm">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <a
+          href="/"
+          class="inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[var(--text)] no-underline hover:text-[var(--accent)]"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex h-6 w-6 items-center justify-center rounded border border-[var(--border)] bg-[var(--surface)] font-mono text-xs font-semibold text-[var(--accent)]"
+          >
+            BA
+          </span>
+          <span>{profile.name}</span>
+        </a>
+
+        <nav aria-label="Primary" class="flex items-center gap-5 text-sm">
+          {navItems.map((item) => (
+            <a
+              href={item.href}
+              aria-current={isActive(item.href) ? 'page' : undefined}
+              class={`no-underline transition-colors ${
+                isActive(item.href)
+                  ? 'font-semibold text-[var(--accent)]'
+                  : 'text-[var(--muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
+      <slot />
+    </main>
+
+    <footer class="border-t border-[var(--border)]">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-[var(--muted)] sm:px-6">
+        <p class="font-mono">{profile.name}</p>
+        <div class="flex flex-wrap items-center gap-4">
+          <a href={`mailto:${profile.contact.email}`} class="hover:text-[var(--text)]">
+            Email
+          </a>
+          {profile.contact.linkedin && (
+            <a
+              href={profile.contact.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hover:text-[var(--text)]"
+            >
+              LinkedIn
+            </a>
+          )}
+          <a
+            href={githubProfileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hover:text-[var(--text)]"
+          >
+            GitHub
+          </a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

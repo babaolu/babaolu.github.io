@@ -1,0 +1,30 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProjectFilter from '../../components/ProjectFilter.svelte';
+import { getOrderedProjects, getPortfolioProfile } from '../../lib/content.js';
+
+const profile = await getPortfolioProfile();
+const projects = await getOrderedProjects();
+---
+
+<BaseLayout
+  title={`Projects — ${profile.name}`}
+  description={`Selected private flagship platforms and open-source engineering projects by ${profile.name}.`}
+  profile={profile}
+>
+  <div class="space-y-8">
+    <header class="space-y-3">
+      <p class="font-mono text-xs uppercase tracking-widest text-[var(--accent)]">
+        Index
+      </p>
+      <h1 class="text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+        Projects
+      </h1>
+      <p class="max-w-2xl text-sm text-[var(--muted)]">
+        {projects.length} visible projects ordered by priority.
+      </p>
+    </header>
+
+    <ProjectFilter client:load projects={projects} />
+  </div>
+</BaseLayout>

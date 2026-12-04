@@ -1,0 +1,151 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { getOrderedProjects, getPortfolioProfile } from '../lib/content.js';
+import { formatYm, renderInlineMarkdown } from '../lib/portfolio.js';
+
+const profile = await getPortfolioProfile();
+const allProjects = await getOrderedProjects();
+
+const privateProjects = allProjects.filter((p) => p.visibility === 'private');
+const publicProjects = allProjects.filter((p) => p.visibility === 'public').slice(0, 6);
+const githubProfileUrl = `https://github.com/${profile.github_user}`;
+---
+
+<BaseLayout
+  title={`${profile.name} — AI Product Engineer`}
+  description={profile.tagline}
+  profile={profile}
+  includePersonJsonLd={true}
+>
+  <section class="grid grid-cols-1 gap-8 border-b border-[var(--border)] pb-12 lg:grid-cols-12 lg:items-start">
+    <div class="space-y-5 lg:col-span-8">
+      <p class="font-mono text-xs uppercase tracking-widest text-[var(--accent)]">
+        AI Product Engineer
+      </p>
+      <h1 class="text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-5xl sm:leading-[1.08]">
+        {profile.name}
+      </h1>
+      <p class="max-w-2xl text-lg font-medium leading-snug text-[var(--text)]/90 sm:text-xl">
+        {profile.tagline}
+      </p>
+      <p
+        class="prose-inline max-w-[65ch] text-base leading-relaxed text-[var(--muted)]"
+        set:html={renderInlineMarkdown(profile.intro)}
+      />
+
+      <div class="flex flex-wrap items-center gap-3 pt-2 text-sm">
+        <a
+          href={`mailto:${profile.contact.email}`}
+          class="inline-flex items-center rounded-lg border border-[var(--accent)] bg-[var(--accent)] px-4 py-2 font-medium text-white no-underline transition-opacity hover:opacity-90"
+        >
+          Email
+        </a>
+        {profile.contact.linkedin && (
+          <a
+            href={profile.contact.linkedin}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 font-medium text-[var(--text)] no-underline transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            LinkedIn
+          </a>
+        )}
+        <a
+          href={githubProfileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 font-medium text-[var(--text)] no-underline transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+        >
+          GitHub
+        </a>
+      </div>
+    </div>
+
+    <aside class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 lg:col-span-4">
+      <h2 class="font-mono text-xs uppercase tracking-wider text-[var(--muted)]">
+        Focus Areas
+      </h2>
+      <ul class="mt-3 divide-y divide-[var(--border)] text-sm">
+        {profile.focus_areas.map((area) => (
+          <li class="py-2.5 first:pt-0 last:pb-0">
+            <span class="font-medium text-[var(--text)]">{area.title}</span>
+          </li>
+        ))}
+      </ul>
+      <div class="mt-4 border-t border-[var(--border)] pt-3 text-xs">
+        <a href="/about" class="font-medium text-[var(--accent)] no-underline hover:underline">
+          How I work &amp; skills &rarr;
+        </a>
+      </div>
+    </aside>
+  </section>
+
+  {privateProjects.length > 0 && (
+    <section class="space-y-6 border-b border-[var(--border)] py-12" aria-labelledby="heading-flagship">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="heading-flagship" class="text-2xl font-semibold tracking-tight text-[var(--text)]">
+          Flagship &amp; Private Work
+        </h2>
+        <a href="/projects" class="text-sm font-medium text-[var(--accent)] no-underline hover:underline">
+          All projects &rarr;
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {privateProjects.map((project, index) => (
+          <div class={index === 0 ? 'lg:col-span-7' : 'lg:col-span-5'}>
+            <ProjectCard project={project} variant="flagship" />
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section class="space-y-6 border-b border-[var(--border)] py-12" aria-labelledby="heading-opensource">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="heading-opensource" class="text-2xl font-semibold tracking-tight text-[var(--text)]">
+        Open-Source Projects
+      </h2>
+      <a href="/projects" class="text-sm font-medium text-[var(--accent)] no-underline hover:underline">
+        View all ({allProjects.length}) &rarr;
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+      {publicProjects.map((project) => (
+        <ProjectCard project={project} />
+      ))}
+    </div>
+  </section>
+
+  {profile.experience.length > 0 && (
+    <section class="space-y-6 pt-12" aria-labelledby="heading-experience">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="heading-experience" class="text-2xl font-semibold tracking-tight text-[var(--text)]">
+          Experience
+        </h2>
+        <a href="/experience" class="text-sm font-medium text-[var(--accent)] no-underline hover:underline">
+          Full experience &amp; education &rarr;
+        </a>
+      </div>
+
+      <div class="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        {profile.experience.map((exp) => (
+          <div class="grid grid-cols-1 gap-2 p-5 sm:grid-cols-12 sm:gap-6">
+            <div class="sm:col-span-4">
+              <p class="font-mono text-xs tabular-nums text-[var(--muted)]">
+                {formatYm(exp.start)} – {formatYm(exp.end)}
+              </p>
+              <h3 class="mt-1 font-semibold text-[var(--text)]">{exp.title}</h3>
+              <p class="text-sm text-[var(--muted)]">{exp.org}</p>
+            </div>
+            <p class="text-sm leading-relaxed text-[var(--muted)] sm:col-span-8">
+              {exp.summary}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
+</BaseLayout>

@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPortfolioProfile } from '../lib/content.js';
+
+const profile = await getPortfolioProfile();
+---
+
+<BaseLayout
+  title={`404 — ${profile.name}`}
+  description="Page not found."
+  profile={profile}
+>
+  <section class="max-w-xl space-y-5 py-10">
+    <p class="font-mono text-xs uppercase tracking-widest text-[var(--accent)]">
+      404
+    </p>
+    <h1 class="text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+      Page not found
+    </h1>
+    <p class="text-sm leading-relaxed text-[var(--muted)]">
+      The requested route does not exist on this site.
+    </p>
+    <div class="flex flex-wrap gap-3 pt-2 text-sm">
+      <a
+        href="/"
+        class="rounded-lg border border-[var(--accent)] bg-[var(--accent)] px-4 py-2 font-medium text-white no-underline hover:opacity-90"
+      >
+        Home
+      </a>
+      <a
+        href="/projects"
+        class="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 font-medium text-[var(--text)] no-underline hover:border-[var(--accent)]"
+      >
+        Projects
+      </a>
+    </div>
+  </section>
+</BaseLayout>
