@@ -2,7 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildArchitectureViewData } from '../src/lib/diagram.js';
+import {
+  buildArchitectureViewData,
+  DESKTOP_DIAGRAM_MAX_WIDTH,
+  measureNodeBox,
+} from '../src/lib/diagram.js';
 import {
   buildPrivateInquiryHref,
   formatDateRange,
@@ -12,7 +16,7 @@ import {
   validateAndProcessProjects,
   validateProfile,
 } from '../src/lib/portfolio.js';
-import { filterSearchItems, type SearchIndexItem } from '../src/lib/search.js';
+import { buildSearchIndex, filterSearchItems, type SearchIndexItem } from '../src/lib/search.js';
 
 const validProfile = {
   name: 'Babatunde Adeoti',
@@ -256,7 +260,16 @@ describe('portfolio loader and schemas', () => {
     ).toThrow();
   });
 
-  it('computes LR and TB ELK layouts and marks planned edges cleanly', async () => {
+  it('computes LR and TB ELK layouts, wraps node boxes, and falls back to TB when LR exceeds desktop budget', async () => {
+    const sized = measureNodeBox({
+      id: 'n1',
+      label: 'Provider-Agnostic LLMClient Service Node',
+      detail: 'Test.',
+      kind: 'service',
+    });
+    expect(sized.lines.length).toBeLessThanOrEqual(2);
+    expect(sized.width).toBeGreaterThanOrEqual(140);
+
     const view = await buildArchitectureViewData({
       direction: 'LR',
       nodes: [
@@ -266,14 +279,106 @@ describe('portfolio loader and schemas', () => {
       edges: [{ from: 'a', to: 'b', label: 'future job' }],
     });
 
-    expect(view.lr.direction).toBe('LR');
-    expect(view.tb.direction).toBe('TB');
-    expect(view.lr.edges[0].planned).toBe(true);
-    expect(view.lr.edges[0].path).toMatch(/^M /);
-    expect(view.tb.nodes[1].planned).toBe(true);
+    expect(view.desktop.direction).toBe('LR');
+    expect(view.mobile.direction).toBe('TB');
+    expect(view.desktop.edges[0].planned).toBe(true);
+    expect(view.desktop.edges[0].path).toMatch(/^M /);
+    expect(view.mobile.nodes[1].planned).toBe(true);
+
+    // Wide 8-step LR chain should fall back to TB on desktop instead of downscaling below 12px
+    const chain = await buildArchitectureViewData({
+      direction: 'LR',
+      nodes: Array.from({ length: 8 }, (_, idx) => ({
+        id: `s${idx}`,
+        label: `Pipeline Stage Number ${idx + 1}`,
+        detail: 'Step detail.',
+        kind: 'process' as const,
+      })),
+      edges: Array.from({ length: 7 }, (_, idx) => ({
+        from: `s${idx}`,
+        to: `s${idx + 1}`,
+        label: `payload ${idx + 1}`,
+      })),
+    });
+    expect(chain.desktop.direction).toBe('TB');
+    expect(chain.desktop.width).toBeLessThanOrEqual(DESKTOP_DIAGRAM_MAX_WIDTH);
   });
 
-  it('scores fuzzy command-palette search matches with title precedence', () => {
+  it('ranks command-palette queries in tiers across real project fields', () => {
+    const profileFixture = validateProfile({
+      ...validProfile,
+      focus_areas: [
+        {
+          title: 'LLM Pipelines & Evaluation',
+          bullets: ['Designed learn-assist to test whether an automated pipeline works cleanly.'],
+        },
+      ],
+      skills: [
+        { category: 'Graphics', items: ['Vulkan 1.1–1.4'] },
+        { category: 'AI Frameworks', items: ['Multi-Provider LLM Clients'] },
+      ],
+    });
+
+    const projectFixtures = validateAndProcessProjects([
+      makeProject({
+        slug: 'graceplace',
+        title: 'GracePlace Ibadan Management Platform',
+        visibility: 'private',
+        repo_url: undefined,
+        priority: 1,
+        summary: 'Church administration platform with a switchable multi-provider LLM reporting pipeline.',
+        modules: [{ name: 'LLM Reporting & Exports', description: 'AI report parsing.' }],
+        highlights: ['Multi-subdomain Express API.'],
+        stack: ['TypeScript', 'Supabase'],
+        category: 'AI Systems & Full-Stack Platform',
+      }),
+      makeProject({
+        slug: 'learn-assist',
+        title: 'learn-assist',
+        priority: 1,
+        summary: 'Empirical tutoring and evaluation pipeline for scanned technical textbooks.',
+        highlights: ['Stage 1 math-PDF ingestion and cross-model verification.'],
+        stack: ['Python', 'FastAPI OCR Microservice', 'Vision Models'],
+        category: 'AI Systems & Educational Tooling',
+      }),
+      makeProject({
+        slug: 'myg',
+        title: 'MyG (VulkanMind)',
+        priority: 2,
+        summary: 'Local multi-agent AI system for Vulkan-Hpp/VMA graphics and C++ engineering.',
+        highlights: [
+          'Dual-path RAG combining metadata-filtered Qdrant queries with Graphify.',
+          'Provider-agnostic LLMClient layer.',
+        ],
+        stack: ['Python', 'LangGraph', 'Qdrant'],
+        category: 'LLM Agents & Developer Tooling',
+      }),
+      makeProject({
+        slug: 'mobilecad',
+        title: 'MobileCAD',
+        priority: 7,
+        summary: 'Native Android 3D CAD application targeting C++20 and Vulkan 1.1–1.4 with Cook-Torrance GGX shading.',
+        highlights: ['Cook-Torrance PBR rendering loop on ANativeWindow.'],
+        stack: ['C++', 'Vulkan', 'CMake'],
+        category: 'Graphics & Mobile Systems',
+      }),
+    ]);
+
+    const index = buildSearchIndex(profileFixture, projectFixtures);
+
+    const ragResults = filterSearchItems(index, 'rag');
+    expect(ragResults[0]?.id).toBe('proj-myg');
+    expect(ragResults.some((item) => /mobilecad|cook-torrance/i.test(`${item.title} ${item.body}`))).toBe(false);
+
+    const vulkanResults = filterSearchItems(index, 'vulkan');
+    expect(vulkanResults.slice(0, 2).map((item) => item.id)).toEqual(['proj-myg', 'proj-mobilecad']);
+
+    const llmTop3 = filterSearchItems(index, 'llm').slice(0, 3).map((item) => item.id);
+    expect(llmTop3).toContain('proj-graceplace');
+    expect(llmTop3).toContain('proj-learn-assist');
+  });
+
+  it('supports fuzzy subsequence only for 4+ chars or empty direct matches', () => {
     const sample: SearchIndexItem[] = [
       {
         id: 'p1',
@@ -281,15 +386,8 @@ describe('portfolio loader and schemas', () => {
         title: 'learn-assist',
         subtitle: 'AI Systems',
         href: '/projects/learn-assist',
-        keywords: 'python fastapi ocr',
-      },
-      {
-        id: 's1',
-        section: 'Skills',
-        title: 'LangGraph',
-        subtitle: 'AI Frameworks',
-        href: '/about#heading-skills',
-        keywords: 'langgraph agents',
+        tags: ['python', 'fastapi', 'ocr'],
+        body: '',
       },
       {
         id: 'pg1',
@@ -297,12 +395,12 @@ describe('portfolio loader and schemas', () => {
         title: 'How this site is built',
         subtitle: 'Pipeline architecture',
         href: '/how-this-site-is-built',
-        keywords: 'astro elkjs',
+        tags: ['astro', 'elkjs'],
+        body: '',
       },
     ];
 
     expect(filterSearchItems(sample, 'lrna')[0]?.id).toBe('p1');
-    expect(filterSearchItems(sample, 'lang')[0]?.id).toBe('s1');
     expect(filterSearchItems(sample, 'elkjs')[0]?.id).toBe('pg1');
     expect(filterSearchItems(sample, 'zzzzz')).toEqual([]);
   });

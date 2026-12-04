@@ -10,7 +10,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "media": "node scripts/build-media.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:visual": "node scripts/test-visual.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "elkjs": "^0.12.2",
+    "playwright": "^1.65.2",
     "vitest": "^5.1.2"
   }
 }

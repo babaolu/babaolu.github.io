@@ -8,9 +8,11 @@ interface Props {
 
 const { diagram, idPrefix } = Astro.props;
 const variants: Array<{ layout: ComputedDiagramLayout; wrapperClass: string }> = [
-  { layout: diagram.lr, wrapperClass: 'hidden md:block' },
-  { layout: diagram.tb, wrapperClass: 'block md:hidden' },
+  { layout: diagram.desktop, wrapperClass: 'hidden md:block' },
+  { layout: diagram.mobile, wrapperClass: 'block md:hidden' },
 ];
+
+const defaultActiveNodeId = diagram.nodes[0]?.id ?? '';
 
 const kindStyleMap: Record<string, string> = {
   input: '--k-bg: var(--arch-input-bg); --k-fg: var(--arch-input-fg); --k-bd: var(--arch-input-bd);',
@@ -23,10 +25,14 @@ const kindStyleMap: Record<string, string> = {
 };
 ---
 
-<div class="space-y-4" data-arch-root={idPrefix}>
+<div class="space-y-4" data-arch-root={idPrefix} data-active-node={defaultActiveNodeId}>
   <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-5">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-      <span>Select any node to inspect its role and connections.</span>
+      <span>
+        Select any node to inspect its role and connections
+        {(diagram.desktop.edgeMode === 'focused' || diagram.mobile.edgeMode === 'focused') &&
+          ' (edge labels appear for the selected or hovered node)'}.
+      </span>
       <div class="flex flex-wrap items-center gap-3 font-mono text-[11px]">
         <span class="inline-flex items-center gap-1.5">
           <span aria-hidden="true" class="inline-block h-2.5 w-4 rounded-sm border border-[var(--border)] bg-[var(--surface-muted)]"></span>
@@ -40,118 +46,173 @@ const kindStyleMap: Record<string, string> = {
     </div>
 
     {variants.map(({ layout, wrapperClass }) => {
-      const markerSolidId = `${idPrefix}-${layout.direction}-arrow`;
-      const markerPlannedId = `${idPrefix}-${layout.direction}-arrow-planned`;
-      const minWidth = layout.direction === 'LR' ? Math.min(layout.width, 760) : Math.min(layout.width, 320);
+      const markerSolidId = `${idPrefix}-${layout.direction}-${layout.edgeMode}-arrow`;
+      const markerActiveId = `${idPrefix}-${layout.direction}-${layout.edgeMode}-arrow-active`;
+      const markerPlannedId = `${idPrefix}-${layout.direction}-${layout.edgeMode}-arrow-planned`;
 
       return (
-        <div class={`${wrapperClass} overflow-x-auto pb-1`}>
+        <div class={`${wrapperClass} relative`} data-scroll-container>
           <div
-            class="relative mx-auto"
-            style={`width: 100%; min-width: ${minWidth}px; max-width: ${layout.width}px; aspect-ratio: ${layout.width} / ${layout.height};`}
+            tabindex="0"
+            role="region"
+            aria-label="Scrollable interactive system architecture diagram"
+            data-arch-scroller
+            class="overflow-x-auto pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
-            <svg
-              viewBox={`0 0 ${layout.width} ${layout.height}`}
-              aria-hidden="true"
-              class="pointer-events-none block h-full w-full"
+            <div
+              class="relative mx-auto select-none"
+              style={`width: ${layout.width}px; height: ${layout.height}px;`}
             >
-              <defs>
-                <marker
-                  id={markerSolidId}
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--muted)" />
-                </marker>
-                <marker
-                  id={markerPlannedId}
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--muted)" opacity="0.7" />
-                </marker>
-              </defs>
+              <svg
+                viewBox={`0 0 ${layout.width} ${layout.height}`}
+                width={layout.width}
+                height={layout.height}
+                aria-hidden="true"
+                data-edge-mode={layout.edgeMode}
+                class="pointer-events-none block"
+              >
+                <defs>
+                  <marker
+                    id={markerSolidId}
+                    viewBox="0 0 10 10"
+                    refX="8"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    orient="auto-start-reverse"
+                  >
+                    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--muted)" />
+                  </marker>
+                  <marker
+                    id={markerActiveId}
+                    viewBox="0 0 10 10"
+                    refX="8"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    orient="auto-start-reverse"
+                  >
+                    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent)" />
+                  </marker>
+                  <marker
+                    id={markerPlannedId}
+                    viewBox="0 0 10 10"
+                    refX="8"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    orient="auto-start-reverse"
+                  >
+                    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--muted)" opacity="0.75" />
+                  </marker>
+                </defs>
 
-              {layout.edges.map((edge) => {
-                const displayLabel = edge.planned
-                  ? edge.label
-                    ? `${edge.label} · planned`
-                    : 'planned'
-                  : edge.label;
-                const boxWidth = displayLabel
-                  ? Math.max(edge.labelWidth ?? 64, displayLabel.length * 6.2 + 12)
-                  : 0;
+                {layout.edges.map((edge) => {
+                  const isActive =
+                    edge.from === defaultActiveNodeId || edge.to === defaultActiveNodeId;
+                  const displayLabel = edge.planned
+                    ? edge.label
+                      ? `${edge.label} · planned`
+                      : 'planned'
+                    : edge.label;
 
-                return (
-                  <g>
-                    <path
-                      d={edge.path}
-                      fill="none"
-                      stroke="var(--muted)"
-                      stroke-width="1.5"
-                      stroke-dasharray={edge.planned ? '5 4' : undefined}
-                      stroke-opacity={edge.planned ? '0.7' : '0.85'}
-                      marker-end={`url(#${edge.planned ? markerPlannedId : markerSolidId})`}
-                    />
-                    {displayLabel && edge.labelX !== undefined && edge.labelY !== undefined && (
-                      <g>
-                        <rect
-                          x={edge.labelX + ((edge.labelWidth ?? boxWidth) - boxWidth) / 2}
-                          y={edge.labelY}
-                          width={boxWidth}
-                          height={edge.labelHeight ?? 18}
-                          rx="4"
-                          fill="var(--surface)"
-                          stroke={edge.planned ? 'var(--muted)' : 'var(--border)'}
-                          stroke-dasharray={edge.planned ? '3 2' : undefined}
-                          stroke-width="1"
-                        />
-                        <text
-                          x={edge.labelX + (edge.labelWidth ?? boxWidth) / 2}
-                          y={edge.labelY + (edge.labelHeight ?? 18) / 2 + 3.5}
-                          text-anchor="middle"
-                          font-size="10"
-                          font-family="JetBrains Mono Variable, ui-monospace, monospace"
-                          fill="var(--muted)"
+                  return (
+                    <g
+                      data-arch-edge
+                      data-edge-from={edge.from}
+                      data-edge-to={edge.to}
+                      data-edge-active={isActive ? 'true' : 'false'}
+                      data-edge-planned={edge.planned ? 'true' : 'false'}
+                    >
+                      <path
+                        data-edge-path
+                        d={edge.path}
+                        fill="none"
+                        stroke={isActive ? 'var(--accent)' : 'var(--muted)'}
+                        stroke-width={isActive ? '1.8' : '1.4'}
+                        stroke-dasharray={edge.planned ? '5 4' : undefined}
+                        stroke-opacity={edge.planned && !isActive ? '0.7' : '0.9'}
+                        marker-end={`url(#${isActive ? markerActiveId : edge.planned ? markerPlannedId : markerSolidId})`}
+                      />
+                      {displayLabel && (
+                        <g
+                          data-edge-label
+                          class={layout.edgeMode === 'focused' && !isActive ? 'hidden' : ''}
                         >
-                          {displayLabel}
-                        </text>
-                      </g>
-                    )}
-                  </g>
-                );
-              })}
-            </svg>
+                          <rect
+                            x={edge.labelX}
+                            y={edge.labelY}
+                            width={edge.labelWidth}
+                            height={edge.labelHeight}
+                            rx="4"
+                            fill="var(--surface)"
+                            stroke={
+                              isActive
+                                ? 'var(--accent)'
+                                : edge.planned
+                                  ? 'var(--muted)'
+                                  : 'var(--border)'
+                            }
+                            stroke-dasharray={edge.planned ? '3 2' : undefined}
+                            stroke-width="1"
+                          />
+                          <text
+                            x={edge.labelX + edge.labelWidth / 2}
+                            y={edge.labelY + edge.labelHeight / 2 + 4}
+                            text-anchor="middle"
+                            font-size="11"
+                            style="font-size: 11px;"
+                            font-family="JetBrains Mono Variable, ui-monospace, monospace"
+                            fill={isActive ? 'var(--text)' : 'var(--muted)'}
+                          >
+                            {displayLabel}
+                          </text>
+                        </g>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
 
-            <div class="absolute inset-0">
-              {layout.nodes.map((node, index) => (
-                <button
-                  type="button"
-                  data-arch-node={node.id}
-                  aria-pressed={index === 0 ? 'true' : 'false'}
-                  style={`left: ${((node.x / layout.width) * 100).toFixed(4)}%; top: ${((node.y / layout.height) * 100).toFixed(4)}%; width: ${((node.width / layout.width) * 100).toFixed(4)}%; height: ${((node.height / layout.height) * 100).toFixed(4)}%; ${kindStyleMap[node.kind]}`}
-                  class={`arch-node-btn absolute flex flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                    node.planned ? 'arch-node-planned' : ''
-                  }`}
-                >
-                  <span class="flex max-w-full flex-wrap items-center justify-center gap-1">
-                    <span class="arch-kind-tag">{formatNodeKindLabel(node.kind)}</span>
-                    {node.planned && <span class="arch-planned-tag">planned</span>}
-                  </span>
-                  <span class="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--text)]">
-                    {node.label}
-                  </span>
-                </button>
-              ))}
+              <div class="absolute inset-0">
+                {layout.nodes.map((node, index) => (
+                  <button
+                    type="button"
+                    data-arch-node={node.id}
+                    aria-pressed={index === 0 ? 'true' : 'false'}
+                    title={node.label}
+                    aria-label={`${node.label} (${formatNodeKindLabel(node.kind)}${node.planned ? ', planned' : ''})`}
+                    style={`left: ${node.x}px; top: ${node.y}px; width: ${node.width}px; height: ${node.height}px; ${kindStyleMap[node.kind]}`}
+                    class={`arch-node-btn absolute flex flex-col items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      node.planned ? 'arch-node-planned' : ''
+                    }`}
+                  >
+                    <span class="flex max-w-full flex-wrap items-center justify-center gap-1">
+                      <span class="arch-kind-tag">{formatNodeKindLabel(node.kind)}</span>
+                      {node.planned && <span class="arch-planned-tag">planned</span>}
+                    </span>
+                    <span class="arch-node-label font-semibold text-[var(--text)]">
+                      {node.lines.map((line, i) => (
+                        <>
+                          {i > 0 && <br />}
+                          {line}
+                        </>
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
+          </div>
+
+          <div
+            data-scroll-hint
+            hidden
+            class="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/80 to-transparent pl-8 pr-1"
+          >
+            <span class="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--muted)] shadow-xs">
+              scroll &rarr;
+            </span>
           </div>
         </div>
       );
@@ -213,7 +274,7 @@ const kindStyleMap: Record<string, string> = {
 
   <details class="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm">
     <summary class="cursor-pointer font-mono text-xs uppercase tracking-wider text-[var(--muted)] hover:text-[var(--text)]">
-      Accessible text description ({diagram.nodes.length} nodes, {diagram.lr.edges.length} connections)
+      Accessible text description ({diagram.nodes.length} nodes, {diagram.desktop.edges.length} connections)
     </summary>
     <div class="mt-4 space-y-4 border-t border-[var(--border)] pt-4 text-xs leading-relaxed text-[var(--muted)]">
       <div>
@@ -232,13 +293,13 @@ const kindStyleMap: Record<string, string> = {
           ))}
         </ol>
       </div>
-      {diagram.lr.edges.length > 0 && (
+      {diagram.desktop.edges.length > 0 && (
         <div>
           <h3 class="mb-2 font-mono text-[11px] uppercase tracking-wider text-[var(--text)]">
             Connections
           </h3>
           <ol class="list-decimal space-y-1 pl-5">
-            {diagram.lr.edges.map((edge) => (
+            {diagram.desktop.edges.map((edge) => (
               <li>
                 <span class="font-medium text-[var(--text)]">{edge.fromLabel}</span> &rarr;{' '}
                 <span class="font-medium text-[var(--text)]">{edge.toLabel}</span>
@@ -258,6 +319,7 @@ const kindStyleMap: Record<string, string> = {
     border: 1.5px solid var(--k-bd, var(--border));
     background-color: var(--k-bg, var(--surface));
     cursor: pointer;
+    overflow: hidden;
   }
 
   .arch-node-btn:hover {
@@ -274,13 +336,19 @@ const kindStyleMap: Record<string, string> = {
     background-color: var(--surface);
   }
 
+  .arch-node-label {
+    font-size: 12px;
+    line-height: 16px;
+    max-width: 100%;
+  }
+
   .arch-kind-tag {
     display: inline-block;
     border-radius: 4px;
     padding: 0 0.35rem;
     font-family: "JetBrains Mono Variable", ui-monospace, monospace;
-    font-size: 9.5px;
-    line-height: 1.45;
+    font-size: 10px;
+    line-height: 1.4;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -294,8 +362,8 @@ const kindStyleMap: Record<string, string> = {
     border-radius: 4px;
     padding: 0 0.32rem;
     font-family: "JetBrains Mono Variable", ui-monospace, monospace;
-    font-size: 9.5px;
-    line-height: 1.45;
+    font-size: 10px;
+    line-height: 1.4;
     border: 1px dashed var(--muted);
     color: var(--muted);
     background-color: var(--surface);
@@ -304,12 +372,46 @@ const kindStyleMap: Record<string, string> = {
 
 <script>
   document.querySelectorAll<HTMLElement>('[data-arch-root]').forEach((root) => {
+    const syncEdges = (focusId: string) => {
+      root.querySelectorAll<SVGGElement>('[data-arch-edge]').forEach((edgeEl) => {
+        const svgEl = edgeEl.closest('svg');
+        const mode = svgEl?.dataset.edgeMode;
+        const active =
+          edgeEl.dataset.edgeFrom === focusId || edgeEl.dataset.edgeTo === focusId;
+        edgeEl.setAttribute('data-edge-active', active ? 'true' : 'false');
+
+        const pathEl = edgeEl.querySelector<SVGPathElement>('[data-edge-path]');
+        if (pathEl) {
+          pathEl.setAttribute('stroke', active ? 'var(--accent)' : 'var(--muted)');
+          pathEl.setAttribute('stroke-width', active ? '1.8' : '1.4');
+        }
+
+        const labelEl = edgeEl.querySelector<SVGGElement>('[data-edge-label]');
+        if (labelEl && mode === 'focused') {
+          labelEl.classList.toggle('hidden', !active);
+        }
+      });
+    };
+
     const selectNode = (id: string) => {
+      root.dataset.activeNode = id;
       root.querySelectorAll<HTMLButtonElement>('[data-arch-node]').forEach((btn) => {
         btn.setAttribute('aria-pressed', btn.dataset.archNode === id ? 'true' : 'false');
       });
       root.querySelectorAll<HTMLElement>('[data-arch-panel]').forEach((panel) => {
         panel.hidden = panel.dataset.archPanel !== id;
+      });
+      syncEdges(id);
+    };
+
+    const updateScrollHints = () => {
+      root.querySelectorAll<HTMLElement>('[data-scroll-container]').forEach((wrap) => {
+        const scroller = wrap.querySelector<HTMLElement>('[data-arch-scroller]');
+        const hint = wrap.querySelector<HTMLElement>('[data-scroll-hint]');
+        if (!scroller || !hint) return;
+        const canScroll = scroller.scrollWidth - scroller.clientWidth > 6;
+        const atEnd = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 6;
+        hint.hidden = !canScroll || atEnd;
       });
     };
 
@@ -325,5 +427,21 @@ const kindStyleMap: Record<string, string> = {
         selectNode(jumpBtn.dataset.archJump);
       }
     });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-arch-node]').forEach((btn) => {
+      const nid = btn.dataset.archNode;
+      if (!nid) return;
+      btn.addEventListener('mouseenter', () => syncEdges(nid));
+      btn.addEventListener('focus', () => syncEdges(nid));
+      btn.addEventListener('mouseleave', () => syncEdges(root.dataset.activeNode ?? ''));
+      btn.addEventListener('blur', () => syncEdges(root.dataset.activeNode ?? ''));
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-arch-scroller]').forEach((scroller) => {
+      scroller.addEventListener('scroll', updateScrollHints, { passive: true });
+    });
+
+    window.addEventListener('resize', updateScrollHints);
+    requestAnimationFrame(updateScrollHints);
   });
 </script>

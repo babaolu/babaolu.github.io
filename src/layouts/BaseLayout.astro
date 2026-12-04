@@ -163,20 +163,27 @@ function isActive(href: string): boolean {
     </footer>
 
     <script>
+      import { preloadPalette, triggerCommandPalette } from '../lib/open-palette.js';
+
       const trigger = document.getElementById('cmd-palette-trigger');
-      const launchPalette = async (el: HTMLElement | null) => {
-        const { triggerCommandPalette } = await import('../lib/open-palette.js');
-        await triggerCommandPalette(el);
-      };
+
+      trigger?.addEventListener('pointerenter', () => preloadPalette(), { once: true });
+      trigger?.addEventListener('focus', () => preloadPalette(), { once: true });
+
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(() => preloadPalette(), { timeout: 2000 });
+      } else {
+        setTimeout(() => preloadPalette(), 250);
+      }
 
       trigger?.addEventListener('click', () => {
-        void launchPalette(trigger);
+        triggerCommandPalette(trigger);
       });
 
       window.addEventListener('keydown', (event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
           event.preventDefault();
-          void launchPalette(trigger ?? (document.activeElement as HTMLElement | null));
+          triggerCommandPalette(trigger ?? (document.activeElement as HTMLElement | null));
         }
       });
     </script>

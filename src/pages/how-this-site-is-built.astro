@@ -97,7 +97,9 @@ const diagram = await buildArchitectureViewData(sitePipelineArchitecture);
         >
           babaolu/babaolu
         </a>
-        . Nothing is duplicated across CMS databases or manual copies.
+        . Nothing is duplicated across CMS databases or manual copies. Implementation across these
+        repositories is agent-directed: I specify, review, and verify the systems while AI coding
+        agents write most of the code.
       </p>
     </header>
 
@@ -129,10 +131,10 @@ const diagram = await buildArchitectureViewData(sitePipelineArchitecture);
         <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
           <h3 class="text-base font-semibold text-[var(--text)]">2. Build-Time Validation &amp; Static Output</h3>
           <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-            At build time, <code class="font-mono text-xs">src/content.config.ts</code> loads raw YAML from GitHub (or
-            <code class="font-mono text-xs">PORTFOLIO_DATA_DIR</code> locally), validates every field through Zod
-            schemas, and drops unapproved, hidden, or <code class="font-mono text-xs">needs_review</code> records
-            before emitting static pages.
+            At build time, <code class="font-mono text-xs">src/content.config.ts</code> loads raw YAML from
+            GitHub (or{' '}<code class="font-mono text-xs">PORTFOLIO_DATA_DIR</code>{' '}locally), validates every
+            field through Zod schemas, and drops unapproved, hidden, or{' '}
+            <code class="font-mono text-xs">needs_review</code> records before emitting static pages.
           </p>
         </div>
 

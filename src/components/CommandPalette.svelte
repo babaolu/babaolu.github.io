@@ -1,13 +1,20 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { flushSync, onMount } from 'svelte';
   import { filterSearchItems, type SearchIndexItem } from '../lib/search.js';
 
   interface Props {
     initialOpen?: boolean;
+    initialQuery?: string;
+    initialItems?: SearchIndexItem[] | null;
     onClose?: () => void;
   }
 
-  let { initialOpen = true, onClose }: Props = $props();
+  let {
+    initialOpen = true,
+    initialQuery = '',
+    initialItems = null,
+    onClose,
+  }: Props = $props();
 
   let open = $state(false);
   let query = $state('');
@@ -20,11 +27,16 @@
   let inputEl = $state<HTMLInputElement | null>(null);
   let restoreFocusEl: HTMLElement | null = null;
 
-  let results = $derived(filterSearchItems(items, query));
-
   $effect(() => {
     open = initialOpen;
+    if (initialQuery) query = initialQuery;
+    if (initialItems) {
+      items = initialItems;
+      loading = false;
+    }
   });
+
+  let results = $derived(filterSearchItems(items, query));
 
   $effect(() => {
     if (activeIndex >= results.length) {
@@ -49,14 +61,21 @@
     }
   }
 
-  export async function openPalette(triggerEl?: HTMLElement | null) {
+  export function setLoadedItems(preloaded: SearchIndexItem[]) {
+    items = preloaded;
+    loading = false;
+    loadError = false;
+  }
+
+  export function openPalette(triggerEl?: HTMLElement | null, seedQuery = '') {
     restoreFocusEl = triggerEl ?? (document.activeElement as HTMLElement | null);
-    open = true;
-    query = '';
-    activeIndex = 0;
-    void ensureIndexLoaded();
-    await tick();
+    flushSync(() => {
+      open = true;
+      query = seedQuery;
+      activeIndex = 0;
+    });
     inputEl?.focus();
+    void ensureIndexLoaded();
   }
 
   function closePalette() {
@@ -120,13 +139,11 @@
     }
   }
 
-  onMount(async () => {
+  onMount(() => {
     if (open) {
-      restoreFocusEl = document.activeElement as HTMLElement | null;
-      await ensureIndexLoaded();
-      await tick();
       inputEl?.focus();
     }
+    void ensureIndexLoaded();
   });
 </script>
 
