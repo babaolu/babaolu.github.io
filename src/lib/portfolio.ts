@@ -3,6 +3,8 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import {
+  buildPrivateInquiryHref,
+  formatDateRange,
   formatStatusLabel,
   formatYm,
   renderInlineMarkdown,
@@ -10,7 +12,13 @@ import {
   type ProjectStatus,
 } from './format.js';
 
-export { formatStatusLabel, formatYm, renderInlineMarkdown };
+export {
+  buildPrivateInquiryHref,
+  formatDateRange,
+  formatStatusLabel,
+  formatYm,
+  renderInlineMarkdown,
+};
 
 export const PROFILE_RAW_URL =
   'https://raw.githubusercontent.com/babaolu/babaolu/main/portfolio/profile.yaml';

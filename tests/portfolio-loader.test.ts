@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  buildPrivateInquiryHref,
+  formatDateRange,
   formatYm,
   loadProfileData,
   loadProjectsData,
@@ -174,5 +176,20 @@ describe('portfolio loader and schemas', () => {
     expect(formatYm('2026-04')).toBe('Apr 2026');
     expect(formatYm('Present')).toBe('Present');
     expect(formatYm('')).toBe('');
+  });
+
+  it('formats date ranges with Present for active/ongoing and single month when start equals end', () => {
+    expect(formatDateRange('2026-06', '2026-11', 'active')).toBe('Jun 2026 – Present');
+    expect(formatDateRange('2026-05', '2026-06', 'ongoing')).toBe('May 2026 – Present');
+    expect(formatDateRange('2026-10', '2026-10')).toBe('Oct 2026');
+    expect(formatDateRange('2026-10', '2026-10', 'completed')).toBe('Oct 2026');
+    expect(formatDateRange('2026-04', '2026-05', 'prototype')).toBe('Apr 2026 – May 2026');
+    expect(formatDateRange('', '2026-06', 'ongoing')).toBe('Present');
+  });
+
+  it('builds URL-encoded mailto links for private project inquiries', () => {
+    expect(buildPrivateInquiryHref('babaolu98@gmail.com', 'GracePlace Ibadan Management Platform')).toBe(
+      'mailto:babaolu98@gmail.com?subject=Portfolio%3A%20GracePlace%20Ibadan%20Management%20Platform',
+    );
   });
 });

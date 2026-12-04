@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getPortfolioProfile } from '../lib/content.js';
-import { formatYm, renderInlineMarkdown } from '../lib/portfolio.js';
+import { formatDateRange, renderInlineMarkdown } from '../lib/portfolio.js';
 
 const profile = await getPortfolioProfile();
 ---
@@ -32,7 +32,7 @@ const profile = await getPortfolioProfile();
                 <p class="text-sm font-medium text-[var(--accent)]">{exp.org}</p>
               </div>
               <p class="font-mono text-xs tabular-nums text-[var(--muted)]">
-                {formatYm(exp.start)} – {formatYm(exp.end)}
+                {formatDateRange(exp.start, exp.end)}
               </p>
             </div>
 

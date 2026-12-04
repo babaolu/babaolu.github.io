@@ -1,17 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    buildPrivateInquiryHref,
+    formatDateRange,
     formatStatusLabel,
-    formatYm,
     type PortfolioProject as OrderedProject,
     type ProjectStatus,
   } from '../lib/format.js';
 
   interface Props {
     projects: OrderedProject[];
+    contactEmail: string;
   }
 
-  let { projects }: Props = $props();
+  let { projects, contactEmail }: Props = $props();
 
   let selectedCategory = $state('all');
   let selectedStatus = $state('all');
@@ -180,7 +182,7 @@
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="space-y-1">
                 <p class="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                  {project.category}
+                  {project.category}{project.visibility === 'private' && formatDateRange(project.started, project.last_active, project.status) ? ` · ${formatDateRange(project.started, project.last_active, project.status)}` : ''}
                 </p>
                 <h2 class="text-lg font-semibold tracking-tight text-[var(--text)]">
                   <a
@@ -226,15 +228,18 @@
             </ul>
 
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-xs">
-              <span class="font-mono tabular-nums text-[var(--muted)]">
-                {#if project.visibility === 'private'}
+              {#if project.visibility === 'private'}
+                <a
+                  href={buildPrivateInquiryHref(contactEmail, project.title)}
+                  class="font-mono tabular-nums text-[var(--muted)] no-underline transition-colors hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
                   Private repository — details on request
-                {:else}
-                  {[formatYm(project.started), formatYm(project.last_active)]
-                    .filter(Boolean)
-                    .join(' – ') || 'Open-source'}
-                {/if}
-              </span>
+                </a>
+              {:else}
+                <span class="font-mono tabular-nums text-[var(--muted)]">
+                  {formatDateRange(project.started, project.last_active, project.status) || 'Open-source'}
+                </span>
+              {/if}
               <a
                 href={`/projects/${project.slug}`}
                 class="font-medium text-[var(--accent)] no-underline hover:underline"

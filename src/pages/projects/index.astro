@@ -25,6 +25,6 @@ const projects = await getOrderedProjects();
       </p>
     </header>
 
-    <ProjectFilter client:load projects={projects} />
+    <ProjectFilter client:load projects={projects} contactEmail={profile.contact.email} />
   </div>
 </BaseLayout>

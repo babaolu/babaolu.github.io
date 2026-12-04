@@ -2,8 +2,9 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getOrderedProjects, getPortfolioProfile } from '../../lib/content.js';
 import {
+  buildPrivateInquiryHref,
+  formatDateRange,
   formatStatusLabel,
-  formatYm,
   renderInlineMarkdown,
   type OrderedProject,
 } from '../../lib/portfolio.js';
@@ -23,9 +24,7 @@ interface Props {
 const { project } = Astro.props;
 const profile = await getPortfolioProfile();
 const isPrivate = project.visibility === 'private';
-const dateRange = [formatYm(project.started), formatYm(project.last_active)]
-  .filter(Boolean)
-  .join(' – ');
+const dateRange = formatDateRange(project.started, project.last_active, project.status);
 ---
 
 <BaseLayout
@@ -39,7 +38,7 @@ const dateRange = [formatYm(project.started), formatYm(project.last_active)]
       <nav aria-label="Breadcrumb" class="font-mono text-xs text-[var(--muted)]">
         <a href="/projects" class="hover:text-[var(--accent)]">Projects</a>
         <span aria-hidden="true"> / </span>
-        <span class="text-[var(--text)]">{project.slug}</span>
+        <span class="text-[var(--text)]">{project.title}</span>
       </nav>
 
       <div class="flex flex-wrap items-center gap-2.5">
@@ -74,9 +73,12 @@ const dateRange = [formatYm(project.started), formatYm(project.last_active)]
 
       <div class="flex flex-wrap items-center gap-3 pt-2 text-sm">
         {isPrivate ? (
-          <span class="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 font-mono text-xs text-[var(--muted)]">
+          <a
+            href={buildPrivateInquiryHref(profile.contact.email, project.title)}
+            class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 font-mono text-xs text-[var(--muted)] no-underline transition-colors hover:border-[var(--accent)] hover:text-[var(--text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
             Private repository — details on request
-          </span>
+          </a>
         ) : (
           project.repo_url && (
             <a

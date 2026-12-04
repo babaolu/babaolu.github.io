@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import { getOrderedProjects, getPortfolioProfile } from '../lib/content.js';
-import { formatYm, renderInlineMarkdown } from '../lib/portfolio.js';
+import { formatDateRange, renderInlineMarkdown } from '../lib/portfolio.js';
 
 const profile = await getPortfolioProfile();
 const allProjects = await getOrderedProjects();
@@ -95,7 +95,7 @@ const githubProfileUrl = `https://github.com/${profile.github_user}`;
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {privateProjects.map((project, index) => (
           <div class={index === 0 ? 'lg:col-span-7' : 'lg:col-span-5'}>
-            <ProjectCard project={project} variant="flagship" />
+            <ProjectCard project={project} contactEmail={profile.contact.email} variant="flagship" />
           </div>
         ))}
       </div>
@@ -114,7 +114,7 @@ const githubProfileUrl = `https://github.com/${profile.github_user}`;
 
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
       {publicProjects.map((project) => (
-        <ProjectCard project={project} />
+        <ProjectCard project={project} contactEmail={profile.contact.email} />
       ))}
     </div>
   </section>
@@ -135,7 +135,7 @@ const githubProfileUrl = `https://github.com/${profile.github_user}`;
           <div class="grid grid-cols-1 gap-2 p-5 sm:grid-cols-12 sm:gap-6">
             <div class="sm:col-span-4">
               <p class="font-mono text-xs tabular-nums text-[var(--muted)]">
-                {formatYm(exp.start)} – {formatYm(exp.end)}
+                {formatDateRange(exp.start, exp.end)}
               </p>
               <h3 class="mt-1 font-semibold text-[var(--text)]">{exp.title}</h3>
               <p class="text-sm text-[var(--muted)]">{exp.org}</p>

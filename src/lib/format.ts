@@ -58,6 +58,26 @@ export function formatYm(value?: string | null): string {
   return month ? `${month} ${match[1]}` : text;
 }
 
+export function formatDateRange(
+  start?: string | null,
+  end?: string | null,
+  status?: ProjectStatus | null,
+): string {
+  const startLabel = formatYm(start);
+  const endLabel =
+    status === 'active' || status === 'ongoing' ? 'Present' : formatYm(end);
+
+  if (startLabel && endLabel) {
+    return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+  }
+  return startLabel || endLabel;
+}
+
+export function buildPrivateInquiryHref(email: string, projectTitle: string): string {
+  const subject = encodeURIComponent(`Portfolio: ${projectTitle}`);
+  return `mailto:${email}?subject=${subject}`;
+}
+
 export function formatStatusLabel(status?: ProjectStatus | null): string {
   if (!status) return '';
   return status.charAt(0).toUpperCase() + status.slice(1);
