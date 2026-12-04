@@ -188,30 +188,74 @@ async function main() {
           };
         });
 
-        // Also hover second node if present to exercise focused edge labels
-        const secondNode = page.locator('[data-scroll-container]:visible [data-arch-node]').nth(1);
+        // Also click EVERY node button on the visible diagram to exercise focused edge labels
+        // and verify (d) no visible edge-label box intersects any node box in any state.
+        const nodeButtons = page.locator('[data-scroll-container]:visible [data-arch-node]');
+        const nodeBtnCount = await nodeButtons.count();
         let focusedMinEdgeFont = metrics.minEdgeFont;
-        if ((await secondNode.count()) > 0) {
-          await secondNode.click();
-          const hoveredEdgeFont = await page.evaluate(() => {
+        const edgeNodeOverlaps = [];
+
+        const stateCount = Math.max(1, nodeBtnCount);
+        for (let idx = 0; idx < stateCount; idx++) {
+          if (nodeBtnCount > 0) {
+            await nodeButtons.nth(idx).click();
+          }
+          const stateCheck = await page.evaluate((nodeIdx) => {
             let minF = Infinity;
+            const overlaps = [];
             for (const container of document.querySelectorAll('[data-scroll-container]')) {
               if (getComputedStyle(container).display === 'none') continue;
               const svg = container.querySelector('svg');
-              const scale = svg && svg.viewBox?.baseVal?.width ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : 1;
-              for (const txt of container.querySelectorAll('[data-edge-label] text')) {
-                const g = txt.closest('[data-edge-label]');
-                if (!g || getComputedStyle(g).display === 'none') continue;
-                const f = parseFloat(getComputedStyle(txt).fontSize) * scale;
-                if (f < minF) minF = f;
+              const scale =
+                svg && svg.viewBox?.baseVal?.width
+                  ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width
+                  : 1;
+
+              const nodeRects = Array.from(container.querySelectorAll('[data-arch-node]')).map((b) => ({
+                id: b.getAttribute('data-arch-node'),
+                rect: b.getBoundingClientRect(),
+              }));
+
+              for (const g of container.querySelectorAll('[data-edge-label]')) {
+                if (getComputedStyle(g).display === 'none') continue;
+                const txt = g.querySelector('text');
+                if (txt) {
+                  const f = parseFloat(getComputedStyle(txt).fontSize) * scale;
+                  if (f < minF) minF = f;
+                }
+                const rectEl = g.querySelector('rect') || g;
+                const eRect = rectEl.getBoundingClientRect();
+                if (eRect.width <= 0 || eRect.height <= 0) continue;
+
+                for (const nr of nodeRects) {
+                  const hit =
+                    eRect.right > nr.rect.left + 0.5 &&
+                    eRect.left < nr.rect.right - 0.5 &&
+                    eRect.bottom > nr.rect.top + 0.5 &&
+                    eRect.top < nr.rect.bottom - 0.5;
+                  if (hit) {
+                    overlaps.push({
+                      stateNodeIdx: nodeIdx,
+                      edgeLabel: g.textContent?.trim() ?? '',
+                      nodeId: nr.id,
+                    });
+                  }
+                }
               }
             }
-            return minF === Infinity ? null : Number(minF.toFixed(2));
-          });
-          if (hoveredEdgeFont !== null) {
+            return {
+              minEdgeFont: minF === Infinity ? null : Number(minF.toFixed(2)),
+              overlaps,
+            };
+          }, idx);
+
+          if (stateCheck.minEdgeFont !== null) {
             focusedMinEdgeFont =
-              focusedMinEdgeFont === null ? hoveredEdgeFont : Math.min(focusedMinEdgeFont, hoveredEdgeFont);
+              focusedMinEdgeFont === null
+                ? stateCheck.minEdgeFont
+                : Math.min(focusedMinEdgeFont, stateCheck.minEdgeFont);
           }
+          edgeNodeOverlaps.push(...stateCheck.overlaps);
         }
 
         const passed =
@@ -220,7 +264,8 @@ async function main() {
           metrics.minNodeFont !== null &&
           metrics.minNodeFont >= 12 &&
           (focusedMinEdgeFont === null || focusedMinEdgeFont >= 11) &&
-          metrics.overflowNodes.length === 0;
+          metrics.overflowNodes.length === 0 &&
+          edgeNodeOverlaps.length === 0;
 
         const row = {
           viewport: `${vp.width}px`,
@@ -229,12 +274,13 @@ async function main() {
           minNodePx: metrics.minNodeFont,
           minEdgePx: focusedMinEdgeFont,
           overflowNodes: metrics.overflowNodes.length,
+          edgeOverlaps: edgeNodeOverlaps.length,
           pageOverflow: metrics.pageOverflow,
           status: passed ? 'PASS' : 'FAIL',
         };
         reportRows.push(row);
         if (!passed) {
-          failures.push({ ...row, overflowDetails: metrics.overflowNodes });
+          failures.push({ ...row, overflowDetails: metrics.overflowNodes, edgeNodeOverlaps });
         }
       }
     }
@@ -252,13 +298,23 @@ async function main() {
     await page.keyboard.type('rag');
     await page.waitForSelector('[role="option"]');
     const ragOptions = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('[role="option"]')).map((el) => el.textContent ?? ''),
+      Array.from(document.querySelectorAll('[role="option"]')).map((el) => ({
+        text: el.textContent ?? '',
+        href: el.getAttribute('href') ?? '',
+      })),
     );
-    if (!ragOptions[0]?.includes('MyG')) {
-      failures.push({ test: 'palette-rag-rank', reason: `Expected MyG first for rag, got: ${ragOptions[0]}` });
+    const ragProjects = ragOptions.filter((o) => o.href.startsWith('/projects/'));
+    if (ragProjects.length !== 1 || ragProjects[0].href !== '/projects/myg') {
+      failures.push({
+        test: 'palette-rag-rank',
+        reason: `Expected only MyG among projects for 'rag', got: ${JSON.stringify(ragProjects)}`,
+      });
     }
-    if (ragOptions.some((t) => /Cook-Torrance|MobileCAD/i.test(t))) {
-      failures.push({ test: 'palette-rag-no-false-positive', reason: 'Unexpected Cook-Torrance/MobileCAD match for rag' });
+    if (ragOptions.some((o) => /Cook-Torrance|MobileCAD|Poot|clirt|3ill/i.test(o.text))) {
+      failures.push({
+        test: 'palette-rag-no-false-positive',
+        reason: `Unexpected substring match for 'rag': ${JSON.stringify(ragOptions)}`,
+      });
     }
     await page.keyboard.press('Escape');
 

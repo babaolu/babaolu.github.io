@@ -41,6 +41,7 @@ function fuzzySubsequenceScore(query: string, candidateText: string): number {
 }
 
 function scoreNonFuzzy(item: SearchIndexItem, q: string): { tier: number; subscore: number } | null {
+  const isShort = q.length < 4;
   const titleLower = item.title.toLowerCase();
   const titleWords = tokenize(titleLower);
 
@@ -55,10 +56,12 @@ function scoreNonFuzzy(item: SearchIndexItem, q: string): { tier: number; subsco
     return { tier: 5, subscore: 400 - titleLower.length };
   }
 
-  // Tier 2: Substring match in the title
-  const titleIdx = titleLower.indexOf(q);
-  if (titleIdx !== -1) {
-    return { tier: 4, subscore: 500 - titleIdx };
+  // Tier 2: Substring match in the title (for 4+ chars; short queries remain word-start only)
+  if (!isShort) {
+    const titleIdx = titleLower.indexOf(q);
+    if (titleIdx !== -1) {
+      return { tier: 4, subscore: 500 - titleIdx };
+    }
   }
 
   // Tier 3: Match in tags / stack / category / module names
@@ -72,20 +75,26 @@ function scoreNonFuzzy(item: SearchIndexItem, q: string): { tier: number; subsco
   if (prefixTagMatches > 0) {
     return { tier: 3, subscore: 400 + Math.min(150, prefixTagMatches * 30) };
   }
-  if (tagText.includes(q)) {
+  if (!isShort && tagText.includes(q)) {
     return { tier: 3, subscore: 200 };
   }
 
-  // Tier 4: Substring / word match in summary + highlights body
+  // Tier 4: Match in summary + highlights body (short queries match only at word starts)
   const bodyLower = item.body.toLowerCase();
   if (bodyLower) {
     const wordRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(q)}(?:$|[^a-z0-9])`);
     if (wordRe.test(bodyLower)) {
       return { tier: 2, subscore: 500 };
     }
-    const bodyIdx = bodyLower.indexOf(q);
-    if (bodyIdx !== -1) {
-      return { tier: 2, subscore: 300 - Math.min(250, bodyIdx * 0.2) };
+    const wordStartRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(q)}`);
+    if (wordStartRe.test(bodyLower)) {
+      return { tier: 2, subscore: 380 };
+    }
+    if (!isShort) {
+      const bodyIdx = bodyLower.indexOf(q);
+      if (bodyIdx !== -1) {
+        return { tier: 2, subscore: 300 - Math.min(250, bodyIdx * 0.2) };
+      }
     }
   }
 

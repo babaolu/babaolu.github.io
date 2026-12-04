@@ -302,6 +302,21 @@ describe('portfolio loader and schemas', () => {
     });
     expect(chain.desktop.direction).toBe('TB');
     expect(chain.desktop.width).toBeLessThanOrEqual(DESKTOP_DIAGRAM_MAX_WIDTH);
+
+    // Every ELK-placed edge label rect must sit clear of every node rect
+    for (const layout of [view.desktop, view.mobile, chain.desktop, chain.mobile]) {
+      for (const edge of layout.edges) {
+        if (!edge.labelWidth || !edge.labelHeight) continue;
+        for (const node of layout.nodes) {
+          const overlaps =
+            edge.labelX + edge.labelWidth > node.x &&
+            edge.labelX < node.x + node.width &&
+            edge.labelY + edge.labelHeight > node.y &&
+            edge.labelY < node.y + node.height;
+          expect(overlaps).toBe(false);
+        }
+      }
+    }
   });
 
   it('ranks command-palette queries in tiers across real project fields', () => {
@@ -362,12 +377,42 @@ describe('portfolio loader and schemas', () => {
         stack: ['C++', 'Vulkan', 'CMake'],
         category: 'Graphics & Mobile Systems',
       }),
+      makeProject({
+        slug: 'poot',
+        title: 'Poot',
+        priority: 8,
+        summary: 'Prototype decentralized mobile compute and storage network in C++23.',
+        highlights: ['Erasure-coded shard engine and 10-node testnet.'],
+        stack: ['C++23', 'PostgreSQL'],
+        category: 'Distributed Systems & Infrastructure',
+      }),
+      makeProject({
+        slug: 'clirt',
+        title: 'clirt',
+        priority: 5,
+        summary: 'Custom T-shirt shop with browser drag-and-drop previews.',
+        highlights: ['Drag custom artwork across sizes and colors.'],
+        stack: ['TypeScript', 'SvelteKit'],
+        category: 'Full-Stack Web & Mobile',
+      }),
+      makeProject({
+        slug: '3ill',
+        title: '3ill',
+        priority: 6,
+        summary: 'Multi-phone 3D scene reconstruction with Three.js coverage viewer.',
+        highlights: ['COLMAP sparse registration and coverage frustum viewer.'],
+        stack: ['Python', 'Three.js'],
+        category: '3D Reconstruction & Computer Vision',
+      }),
     ]);
 
     const index = buildSearchIndex(profileFixture, projectFixtures);
 
     const ragResults = filterSearchItems(index, 'rag');
     expect(ragResults[0]?.id).toBe('proj-myg');
+    expect(ragResults.filter((item) => item.section === 'Projects').map((item) => item.id)).toEqual([
+      'proj-myg',
+    ]);
     expect(ragResults.some((item) => /mobilecad|cook-torrance/i.test(`${item.title} ${item.body}`))).toBe(false);
 
     const vulkanResults = filterSearchItems(index, 'vulkan');
